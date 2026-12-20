@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AR smiley</title>
+<title>AR image</title>
 <script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@3.5.0/dist/model-viewer.min.js"></script>
 <style>
   html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; background: #fff; color: #111; }
@@ -16,14 +16,15 @@
 </style>
 </head>
 <body>
-<model-viewer id="mv" alt="A yellow 3D smiley face" ar ar-modes="webxr scene-viewer quick-look"
-  camera-controls auto-rotate shadow-intensity="1" ar-scale="auto">
+<model-viewer id="mv" alt="An image shown in augmented reality" ar ar-modes="webxr quick-look"
+  camera-controls auto-rotate shadow-intensity="0" ar-scale="auto">
   <button slot="ar-button">View in your space</button>
 </model-viewer>
-<p>Tap "View in your space" to place the smiley in AR. Needs an AR-capable phone.</p>
+<p>Tap "View in your space" to place the image in AR. Needs an AR-capable phone.</p>
 <script>
 (function () {
   var R = 0.15;
+
   function sphere(nl, nm, s) {
     var v = [], n = [], f = [], i, j;
     for (i = 0; i <= nl; i++) {
@@ -38,7 +39,7 @@
       var a = i * (nm + 1) + j, b = a + nm + 1;
       f.push(a, b, a + 1, b, b + 1, a + 1);
     }
-    return { v: v, n: n, f: f };
+    return { v: v, n: n, f: f, material: 0 };
   }
   function cross(a, b) { return [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]]; }
   function unit(a) { var l = Math.hypot(a[0], a[1], a[2]); return [a[0]/l, a[1]/l, a[2]/l]; }
@@ -63,10 +64,10 @@
       var a0 = i*sides+k, b0 = i*sides+(k+1)%sides, c0 = (i+1)*sides+k, d0 = (i+1)*sides+(k+1)%sides;
       f.push(a0, b0, c0, b0, d0, c0);
     }
-    return { v: v, n: n, f: f };
+    return { v: v, n: n, f: f, material: 1 };
   }
-  function build() {
-    var meshes = [sphere(24, 32, R), sphere(10, 14, 1), mouth()];
+
+  function pack(meshes, nodes, materials, extra) {
     var chunks = [], views = [], accs = [], off = 0, prims = [];
     function push(typed, target, ctype, type, count, minmax) {
       var bytes = new Uint8Array(typed.buffer);
@@ -86,39 +87,76 @@
       accs.push(acc); return accs.length - 1;
     }
     meshes.forEach(function (m) {
-      var pa = push(new Float32Array(m.v), 34962, 5126, "VEC3", m.v.length / 3, true);
-      var na = push(new Float32Array(m.n), 34962, 5126, "VEC3", m.n.length / 3, false);
+      var attrs = {};
+      attrs.POSITION = push(new Float32Array(m.v), 34962, 5126, "VEC3", m.v.length / 3, true);
+      attrs.NORMAL = push(new Float32Array(m.n), 34962, 5126, "VEC3", m.n.length / 3, false);
+      if (m.uv) attrs.TEXCOORD_0 = push(new Float32Array(m.uv), 34962, 5126, "VEC2", m.uv.length / 2, false);
       var ia = push(new Uint16Array(m.f), 34963, 5123, "SCALAR", m.f.length, false);
-      prims.push({ primitives: [{ attributes: { POSITION: pa, NORMAL: na }, indices: ia, material: prims.length === 0 ? 0 : 1 }] });
+      prims.push({ primitives: [{ attributes: attrs, indices: ia, material: m.material }] });
     });
     var all = new Uint8Array(off), pos = 0, bin = "";
     chunks.forEach(function (c) { all.set(c, pos); pos += c.length; });
     for (var i = 0; i < all.length; i += 8192) bin += String.fromCharCode.apply(null, all.subarray(i, i + 8192));
-    var ex = 0.052, ey = 0.04, ez = Math.sqrt(R*R - ex*ex - ey*ey) - 0.004, es = [0.016, 0.028, 0.012];
-    var gltf = {
-      asset: { version: "2.0" }, scene: 0, scenes: [{ nodes: [0, 1, 2, 3] }],
-      nodes: [
-        { mesh: 0 },
-        { mesh: 1, translation: [-ex, ey, ez], scale: es },
-        { mesh: 1, translation: [ex, ey, ez], scale: es },
-        { mesh: 2 }
-      ],
-      meshes: prims,
-      materials: [
-        { pbrMetallicRoughness: { baseColorFactor: [1, 0.831, 0.231, 1], metallicFactor: 0, roughnessFactor: 0.6 }, doubleSided: true },
-        { pbrMetallicRoughness: { baseColorFactor: [0.227, 0.165, 0, 1], metallicFactor: 0, roughnessFactor: 0.5 }, doubleSided: true }
-      ],
-      accessors: accs, bufferViews: views,
+    var g = {
+      asset: { version: "2.0" }, scene: 0, scenes: [{ nodes: nodes.map(function (_, i) { return i; }) }],
+      nodes: nodes, meshes: prims, materials: materials, accessors: accs, bufferViews: views,
       buffers: [{ byteLength: off, uri: "data:application/octet-stream;base64," + btoa(bin) }]
     };
-    return gltf;
+    for (var key in extra) g[key] = extra[key];
+    return g;
   }
-  if (typeof document !== "undefined" && document.getElementById) {
-    var gltf = build();
+
+  function smileyGltf() {
+    var ex = 0.052, ey = 0.04, ez = Math.sqrt(R*R - ex*ex - ey*ey) - 0.004, es = [0.016, 0.028, 0.012];
+    var eye = sphere(10, 14, 1); eye.material = 1;
+    return pack(
+      [sphere(24, 32, R), eye, mouth()],
+      [{ mesh: 0 }, { mesh: 1, translation: [-ex, ey, ez], scale: es }, { mesh: 1, translation: [ex, ey, ez], scale: es }, { mesh: 2 }],
+      [
+        { pbrMetallicRoughness: { baseColorFactor: [1, 0.831, 0.231, 1], metallicFactor: 0, roughnessFactor: 0.6 }, doubleSided: true },
+        { pbrMetallicRoughness: { baseColorFactor: [0.227, 0.165, 0, 1], metallicFactor: 0, roughnessFactor: 0.5 }, doubleSided: true }
+      ], {});
+  }
+
+  function imageGltf(dataUri, iw, ih) {
+    var w = 0.4, h = w * ih / iw;
+    var quad = {
+      v: [-w/2, 0, 0,  w/2, 0, 0,  w/2, h, 0,  -w/2, h, 0],
+      n: [0, 0, 1,  0, 0, 1,  0, 0, 1,  0, 0, 1],
+      uv: [0, 1,  1, 1,  1, 0,  0, 0],
+      f: [0, 1, 2, 0, 2, 3], material: 0
+    };
+    return pack(
+      [quad], [{ mesh: 0 }],
+      [{ pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0, roughnessFactor: 1 },
+         doubleSided: true, extensions: { KHR_materials_unlit: {} } }],
+      { extensionsUsed: ["KHR_materials_unlit"],
+        textures: [{ source: 0, sampler: 0 }],
+        samplers: [{ magFilter: 9729, minFilter: 9987, wrapS: 33071, wrapT: 33071 }],
+        images: [{ uri: dataUri }] });
+  }
+
+  function show(gltf) {
     var blob = new Blob([JSON.stringify(gltf)], { type: "model/gltf+json" });
     document.getElementById("mv").src = URL.createObjectURL(blob);
   }
-  if (typeof module !== "undefined") module.exports = build;
+
+  if (typeof document !== "undefined" && document.getElementById) {
+    var names = ["image.jpg", "1000075546.jpg", "image.jpeg", "image.png"], tries = 0;
+    var img = new Image();
+    img.onload = function () {
+      var c = document.createElement("canvas");
+      c.width = img.naturalWidth; c.height = img.naturalHeight;
+      c.getContext("2d").drawImage(img, 0, 0);
+      show(imageGltf(c.toDataURL("image/jpeg", 0.92), c.width, c.height));
+    };
+    img.onerror = function () {
+      tries++;
+      if (tries < names.length) img.src = names[tries]; else show(smileyGltf());
+    };
+    img.src = names[0];
+  }
+  if (typeof module !== "undefined") module.exports = { smileyGltf: smileyGltf, imageGltf: imageGltf };
 })();
 </script>
 </body>
