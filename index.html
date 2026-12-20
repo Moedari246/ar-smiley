@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AR image</title>
+<title>AR animation</title>
 <script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@3.5.0/dist/model-viewer.min.js"></script>
 <style>
   html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; background: #fff; color: #111; }
@@ -16,10 +16,10 @@
 </style>
 </head>
 <body>
-<model-viewer src="ar-image.glb" alt="An image shown in augmented reality" ar ar-modes="scene-viewer webxr quick-look"
-  ar-placement="floor" ar-scale="auto" camera-controls auto-rotate shadow-intensity="0">
+<model-viewer src="ar-animated.glb" alt="An animation shown in augmented reality" ar ar-modes="scene-viewer webxr quick-look"
+  ar-placement="floor" ar-scale="auto" camera-controls autoplay shadow-intensity="0">
   <button slot="ar-button">View in your space</button>
 </model-viewer>
-<p>Tap "View in your space" to place the image in AR. Needs an AR-capable phone.</p>
+<p>Tap "View in your space" to place the animation in AR. Needs an AR-capable phone.</p>
 </body>
 </html>
