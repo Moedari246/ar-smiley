@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AR smiley</title>
+<script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@3.5.0/dist/model-viewer.min.js"></script>
+<style>
+  html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; background: #fff; color: #111; }
+  model-viewer { width: 100%; height: 80vh; background: #f4f4f4; }
+  p { text-align: center; margin: 12px 16px; font-size: 16px; }
+  button[slot="ar-button"] {
+    position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%);
+    background: #111; color: #fff; border: 0; border-radius: 8px; padding: 14px 22px; font-size: 16px;
+  }
+</style>
+</head>
+<body>
+<model-viewer src="smiley.gltf" alt="A yellow 3D smiley face" ar ar-modes="webxr scene-viewer quick-look"
+  camera-controls auto-rotate shadow-intensity="1" ar-scale="auto">
+  <button slot="ar-button">View in your space</button>
+</model-viewer>
+<p>Tap "View in your space" to place the smiley in AR. Needs an AR-capable phone.</p>
+</body>
+</html>
